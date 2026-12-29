@@ -80,3 +80,7 @@ MeshInstance3D            uses crate.glb
 Put a script in `addons/asset_helpers/scene_builder/presets/` that extends
 `../scene_preset.gd`. It appears in the dialog automatically. See
 `static_model.gd` for an example.
+
+## License
+
+GPL-3.0-or-later
