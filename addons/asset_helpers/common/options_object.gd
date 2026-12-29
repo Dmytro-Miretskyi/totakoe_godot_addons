@@ -1,0 +1,57 @@
+@tool
+extends RefCounted
+## Holds a list of options so that property editors can edit them.
+
+## Dictionaries in the format of Object.get_property_list().
+var _properties: Array[Dictionary] = []
+var _values := {}
+var _checked := {}
+
+
+func add_option(name: String, value: Variant, type: int, hint := PROPERTY_HINT_NONE, hint_string := "") -> void:
+	_properties.append({"name": name, "type": type, "hint": hint, "hint_string": hint_string})
+	_values[name] = value
+
+
+func has_option(name: String) -> bool:
+	return _values.has(name)
+
+
+func set_checked(name: String, checked: bool) -> void:
+	if checked:
+		_checked[name] = true
+	else:
+		_checked.erase(name)
+
+
+func get_values() -> Dictionary:
+	return _values.duplicate()
+
+
+func get_checked_values() -> Dictionary:
+	var values := {}
+	for name: String in _values:
+		if _checked.has(name):
+			values[name] = _values[name]
+	return values
+
+
+func _get(property: StringName) -> Variant:
+	return _values.get(String(property))
+
+
+func _set(property: StringName, value: Variant) -> bool:
+	var name := String(property)
+	if not _values.has(name):
+		return false
+	_values[name] = value
+	return true
+
+
+func _get_property_list() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for property in _properties:
+		var entry := property.duplicate()
+		entry.usage = PROPERTY_USAGE_EDITOR
+		list.append(entry)
+	return list
