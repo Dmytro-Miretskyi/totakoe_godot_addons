@@ -8,7 +8,7 @@ with Godot 4.8.
 In the root of your Godot project:
 
 ```
-git submodule add <url of this repository> addons/totakoe_godot_addons
+git submodule add https://github.com/Dmytro-Miretskyi/totakoe_godot_addons addons/totakoe_godot_addons
 ```
 
 Then turn on **Asset Helpers** in **Project > Project Settings > Plugins**.
