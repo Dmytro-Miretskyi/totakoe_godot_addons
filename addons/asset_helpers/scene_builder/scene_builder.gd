@@ -108,15 +108,11 @@ static func _check_asset(asset: Asset, preset: ScenePreset) -> void:
 
 ## Scenes that instance a model stop working when its importer changes.
 static func _check_users(to_switch: Dictionary) -> void:
-	var file_system := EditorInterface.get_resource_filesystem()
-	for path in AssetFiles.collect(["res://"]):
-		if file_system.get_file_type(path) != "PackedScene" or path.get_extension() not in ["tscn", "scn"]:
-			continue
-		for dependency in ResourceLoader.get_dependencies(path):
-			# "uid://...::type::res://..." or just a path.
-			var asset: Asset = to_switch.get(dependency.get_slice("::", dependency.get_slice_count("::") - 1))
-			if asset:
-				asset.warning = _join(asset.warning, "breaks %s, which uses the model as a scene" % path)
+	var users := AssetFiles.find_users(PackedStringArray(to_switch.keys()), ["tscn", "scn"])
+	for path: String in users:
+		var asset: Asset = to_switch[path]
+		for user: String in users[path]:
+			asset.warning = _join(asset.warning, "breaks %s, which uses the model as a scene" % user)
 
 
 ## Creates or updates the scenes. Returns Asset -> result text; failed results
@@ -130,14 +126,17 @@ static func build(assets: Array, preset: ScenePreset, options: Dictionary) -> Di
 		else:
 			ready.append(asset)
 
-	_switch_importer(ready, preset.get_importer())
+	var models := PackedStringArray()
+	for asset: Asset in ready:
+		models.append(asset.model_path)
+	AssetFiles.switch_importer(models, preset.get_importer(), false)
 	for asset: Asset in ready:
 		results[asset] = _build_scene(asset, preset, options)
 	return results
 
 
 static func _build_scene(asset: Asset, preset: ScenePreset, options: Dictionary) -> String:
-	var model := _load_model(asset.model_path, preset.get_importer())
+	var model := AssetFiles.load_imported(asset.model_path, preset.get_importer())
 	if model == null:
 		return "Error: the model could not be imported as needed"
 	var root: Node = null
@@ -169,61 +168,6 @@ static func _build_scene(asset: Asset, preset: ScenePreset, options: Dictionary)
 	if asset.scene_path in EditorInterface.get_open_scenes():
 		EditorInterface.reload_scene_from_path(asset.scene_path)
 	return "Created" if is_new else "Updated"
-
-
-static func _switch_importer(assets: Array, importer: String) -> void:
-	var originals := {}
-	for asset: Asset in assets:
-		var config := AssetFiles.load_import_config(asset.model_path)
-		if config == null or AssetFiles.get_importer(config) == importer:
-			continue
-		var import_path := asset.model_path + ".import"
-		var original := FileAccess.get_file_as_bytes(import_path)
-		config.set_value("remap", "importer", importer)
-		if config.save(import_path) == OK:
-			originals[asset.model_path] = original
-	if originals.is_empty():
-		return
-	var file_system := EditorInterface.get_resource_filesystem()
-	file_system.reimport_files(PackedStringArray(originals.keys()))
-
-	# Undo the change where it did not work, for example in a Godot version
-	# without this importer.
-	var failed := PackedStringArray()
-	for path: String in originals:
-		if _load_model(path, importer) == null:
-			var file := FileAccess.open(path + ".import", FileAccess.WRITE)
-			if file:
-				file.store_buffer(originals[path])
-				file.close()
-				failed.append(path)
-	if failed:
-		file_system.reimport_files(failed)
-
-
-## Returns the model, or null if it is not what the importer should produce.
-static func _load_model(path: String, importer: String) -> Resource:
-	if not AssetFiles.is_import_valid(path):
-		return null
-	var model := load(path)
-	if _is_model_type(model, importer):
-		return model
-	# If something still uses the model from before the importer was switched,
-	# load() returns that one.
-	model = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
-	if not _is_model_type(model, importer):
-		return null
-	model.take_over_path(path)
-	return model
-
-
-static func _is_model_type(model: Resource, importer: String) -> bool:
-	match importer:
-		"scene":
-			return model is PackedScene
-		"ArrayMesh":
-			return model is Mesh
-	return model != null
 
 
 static func _is_open_and_unsaved(path: String) -> bool:

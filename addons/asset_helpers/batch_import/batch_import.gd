@@ -31,6 +31,19 @@ const IMPORTER_TITLES := {
 	"csv_translation": "CSV Translation",
 }
 
+## Importers that can be used for the same files, from Import As in the Import
+## dock of Godot 4.8. Texture Atlas is left out: it needs an atlas file per group.
+const INTERCHANGEABLE := [
+	["scene", "ArrayMesh", "MeshLibrary", "animation_library", "wavefront_obj"],
+	["texture", "streamed_texture_2d", "2d_array_texture", "3d_texture", "cubemap_texture",
+		"cubemap_array_texture", "bitmap", "image", "svg", "font_data_image"],
+]
+## Importers that only work for one file type.
+const REQUIRED_EXTENSIONS := {
+	"wavefront_obj": "obj",
+	"svg": "svg",
+}
+
 
 ## Returns importer name -> PackedStringArray of files, for everything in the
 ## given folders that has import settings.
@@ -38,10 +51,12 @@ static func group_by_importer(paths: PackedStringArray) -> Dictionary:
 	var groups := {}
 	for path in AssetFiles.collect(paths):
 		var config := AssetFiles.load_import_config(path)
-		# Files set to "Keep File" or "Skip File" have no settings.
-		if config == null or not config.has_section("params"):
+		if config == null:
 			continue
 		var importer := AssetFiles.get_importer(config)
+		# Files set to "Keep File" or "Skip File" are not imported.
+		if importer in ["", "keep", "skip"]:
+			continue
 		var files: PackedStringArray = groups.get(importer, PackedStringArray())
 		files.append(path)
 		groups[importer] = files
@@ -54,6 +69,18 @@ static func get_group_title(importer: String, files: PackedStringArray) -> Strin
 		extensions[path.get_extension().to_lower()] = true
 	return "%s - %s (%d)" % [
 		IMPORTER_TITLES.get(importer, importer), ", ".join(extensions.keys()), files.size()]
+
+
+## Returns the importers that all files can use, including the current one.
+static func get_available_importers(importer: String, files: PackedStringArray) -> PackedStringArray:
+	for family: Array in INTERCHANGEABLE:
+		if importer not in family:
+			continue
+		return PackedStringArray(family.filter(func(name: String) -> bool:
+			var extension: String = REQUIRED_EXTENSIONS.get(name, "")
+			return not extension or Array(files).all(func(path: String) -> bool:
+				return path.get_extension().to_lower() == extension)))
+	return PackedStringArray([importer])
 
 
 ## Returns {"options": OptionsObject, "mixed": names of options that differ

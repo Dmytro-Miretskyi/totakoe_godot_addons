@@ -30,13 +30,24 @@ mixed types.
 1. Choose the **Asset Type**. Types are the importers Godot uses, such as 3D
    Scene or Texture2D.
 2. Untick the files you want to leave out.
-3. Change settings. Only ticked settings are applied; changing one ticks it. The
+3. To import the files as something else, such as **Single Mesh** or **Mesh
+   Library**, choose it in **Import As** and reimport. See below.
+4. Change settings. Only ticked settings are applied; changing one ticks it. The
    other settings of each file stay as they are.
-4. Click **Apply Changes and Reimport Files**. With nothing ticked, the files are
+5. Click **Apply Changes and Reimport Files**. With nothing ticked, the files are
    only reimported.
 
 Settings start with their most common value. The ones that differ between files
 are listed below.
+
+**Import As** offers what all listed files support. Switched files start with the
+project's default settings for the new type, so settings made per mesh or material
+are lost. After the reimport the dialog shows the new type and its settings. Files
+that cannot be imported that way keep their old import settings. The dialog lists
+the scenes and resources that use the files, since they may break: a scene cannot
+instance a model that is now a mesh. Close those scenes first, otherwise the
+editor may need a restart. **Texture Atlas**, **Keep File** and **Skip
+File** are only available in the Import dock.
 
 ### Create Scenes from Preset
 
