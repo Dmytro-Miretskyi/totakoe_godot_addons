@@ -17,6 +17,12 @@ The folder can have any name and place inside `addons/`. Do not add a
 `project.godot` to this repository: Godot ignores folders that contain one.
 Commit the `.uid` files that Godot creates next to new scripts.
 
+Update
+
+```
+git submodule update --remote --merge addons/your_addon_name
+```
+
 ## Asset Helpers
 
 Right-click a folder in the FileSystem dock, or select it and use
