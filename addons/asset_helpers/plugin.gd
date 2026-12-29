@@ -15,6 +15,7 @@ var _scene_builder: SceneBuilderDialog
 
 func _enter_tree() -> void:
 	_batch_import = BatchImportDialog.new()
+	_batch_import.plugin = self
 	_scene_builder = SceneBuilderDialog.new()
 	EditorInterface.get_base_control().add_child(_batch_import)
 	EditorInterface.get_base_control().add_child(_scene_builder)

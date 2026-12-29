@@ -74,6 +74,31 @@ const HINTS := {
 	"wav:compress/mode": [2, 2, "PCM (Uncompressed),IMA ADPCM,Quite OK Audio"],
 }
 
+## Beginnings of the options that Godot writes to the .import file but hides in the
+## Import dock, because the importer has no use for them. From
+## ResourceImporterScene::get_option_visibility().
+const UNUSED := {
+	"scene": ["mesh_library/", "array_mesh/"],
+	"ArrayMesh": ["mesh_library/", "animation/", "skins/", "import_script/", "nodes/"],
+	"MeshLibrary": ["array_mesh/", "animation/", "skins/", "import_script/", "nodes/"],
+	"animation_library": ["mesh_library/", "array_mesh/", "animation/import", "nodes/root_type",
+		"nodes/root_name", "nodes/root_script", "meshes/", "skins/"],
+}
+## Exceptions from UNUSED.
+const USED := {
+	"ArrayMesh": ["nodes/root_scale"],
+	"MeshLibrary": ["nodes/root_scale"],
+}
+
+
+## Returns false for options that do nothing with this importer.
+static func is_used(importer: String, option: String) -> bool:
+	if option in USED.get(importer, []):
+		return true
+	return not UNUSED.get(importer, []).any(func(prefix: String) -> bool:
+		# "animation/import" must not match "animation/import_rest_as_RESET".
+		return option.begins_with(prefix) if prefix.ends_with("/") else option == prefix)
+
 
 ## Returns [type, hint, hint_string], or an empty array if the option is unknown.
 static func find(importer: String, option: String) -> Array:

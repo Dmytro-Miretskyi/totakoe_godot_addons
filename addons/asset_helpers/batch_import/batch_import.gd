@@ -5,6 +5,7 @@ extends RefCounted
 const AssetFiles := preload("../common/asset_files.gd")
 const OptionsObject := preload("../common/options_object.gd")
 const ImportOptionHints := preload("import_option_hints.gd")
+const ExternalMaterials := preload("external_materials.gd")
 
 const IMPORTER_TITLES := {
 	"scene": "3D Scene",
@@ -93,7 +94,7 @@ static func read_options(importer: String, files: PackedStringArray) -> Dictiona
 			continue
 		for name in config.get_section_keys("params"):
 			# Internal data, such as the per-mesh settings of a scene.
-			if name.begins_with("_"):
+			if name.begins_with("_") or not ImportOptionHints.is_used(importer, name):
 				continue
 			var value: Variant = config.get_value("params", name)
 			var values: Dictionary = counts.get_or_add(name, {})
@@ -115,12 +116,16 @@ static func read_options(importer: String, files: PackedStringArray) -> Dictiona
 				options.add_option(name, best[1], typeof(best[1]))
 		else:
 			options.add_option(name, best[1], hint[0], hint[1], hint[2])
+	mixed.append_array(ExternalMaterials.add_options(options, importer, files))
 	return {"options": options, "mixed": mixed}
 
 
 ## Writes the values to the import settings of all files and reimports them.
 ## Other settings of the files stay as they are. Returns the files that failed.
-static func apply(files: PackedStringArray, values: Dictionary) -> PackedStringArray:
+## The editor plugin is needed to replace materials.
+static func apply(files: PackedStringArray, importer: String, values: Dictionary, plugin: EditorPlugin) -> PackedStringArray:
+	values = values.duplicate()
+	var slots := ExternalMaterials.take_slots(values)
 	var failed := PackedStringArray()
 	var to_reimport := PackedStringArray()
 	for path in files:
@@ -130,12 +135,22 @@ static func apply(files: PackedStringArray, values: Dictionary) -> PackedStringA
 			continue
 		for name: String in values:
 			config.set_value("params", name, values[name])
+		if ExternalMaterials.would_overwrite(config, slots):
+			push_error("Asset Helpers: %s was skipped. Godot would overwrite the external material, because Materials > Extract is set to Extract and Overwrite." % path)
+			failed.append(path)
+			continue
 		if not values.is_empty() and config.save(path + ".import") != OK:
 			failed.append(path)
 			continue
 		to_reimport.append(path)
 	if not to_reimport.is_empty():
+		var materials_plugin: ExternalMaterials
+		if slots:
+			materials_plugin = ExternalMaterials.new(importer, slots)
+			plugin.add_scene_post_import_plugin(materials_plugin)
 		EditorInterface.get_resource_filesystem().reimport_files(to_reimport)
+		if materials_plugin:
+			plugin.remove_scene_post_import_plugin(materials_plugin)
 	for path in to_reimport:
 		if not AssetFiles.is_import_valid(path):
 			failed.append(path)

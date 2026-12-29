@@ -20,7 +20,7 @@ Commit the `.uid` files that Godot creates next to new scripts.
 Update
 
 ```
-git submodule update --remote --merge addons/your_addon_name
+git submodule update --remote --merge addons/totakoe_godot_addons
 ```
 
 ## Asset Helpers
@@ -44,7 +44,24 @@ mixed types.
    only reimported.
 
 Settings start with their most common value. The ones that differ between files
-are listed below.
+are listed below. Settings that the type does not use are hidden, like in the
+Import dock.
+
+**External Materials** replaces the materials of 3D files by slot. Turn on **Use
+External Material** for a slot and choose a material: it is used for that slot in
+all ticked files, whatever the materials in the files are called. Turn it off to
+go back to the materials of the models.
+
+- For 3D Scene and Mesh Library, a slot is the surface number in each mesh of the
+  file. For Single Mesh, it is the surface number in the resulting mesh.
+- Godot stores external materials by name, so a material that a file uses in
+  several slots is replaced in all of them. If those slots have different
+  settings, the lowest slot is used.
+- The result is the same as **Use External** in the Advanced Import Settings, and
+  works without this addon.
+- Files with **Materials > Extract** set to **Extract and Overwrite** are skipped,
+  since Godot would overwrite the external material.
+- Not available for **OBJ as Mesh**. Import the file as Scene or Single Mesh.
 
 **Import As** offers what all listed files support. Switched files start with the
 project's default settings for the new type, so settings made per mesh or material

@@ -6,6 +6,8 @@ extends RefCounted
 var _properties: Array[Dictionary] = []
 var _values := {}
 var _checked := {}
+## Option -> the bool option that it belongs to.
+var _attached := {}
 
 
 func add_option(name: String, value: Variant, type: int, hint := PROPERTY_HINT_NONE, hint_string := "") -> void:
@@ -15,6 +17,21 @@ func add_option(name: String, value: Variant, type: int, hint := PROPERTY_HINT_N
 
 func has_option(name: String) -> bool:
 	return _values.has(name)
+
+
+## Makes an option part of a bool option: it is only used while that one is on,
+## and both are checked together.
+func attach(name: String, parent: String) -> void:
+	_attached[name] = parent
+
+
+func get_attached(parent: String) -> PackedStringArray:
+	return PackedStringArray(_attached.keys().filter(
+			func(name: String) -> bool: return _attached[name] == parent))
+
+
+func is_attached(name: String) -> bool:
+	return _attached.has(name)
 
 
 func set_checked(name: String, checked: bool) -> void:
@@ -28,10 +45,15 @@ func get_values() -> Dictionary:
 	return _values.duplicate()
 
 
+## Attached options are not counted.
+func get_checked_count() -> int:
+	return _checked.size()
+
+
 func get_checked_values() -> Dictionary:
 	var values := {}
 	for name: String in _values:
-		if _checked.has(name):
+		if _checked.has(_attached.get(name, name)):
 			values[name] = _values[name]
 	return values
 

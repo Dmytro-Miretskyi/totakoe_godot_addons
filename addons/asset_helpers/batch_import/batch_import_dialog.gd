@@ -6,9 +6,13 @@ const OptionRows := preload("../common/option_rows.gd")
 const FileTree := preload("../common/file_tree.gd")
 const OptionsObject := preload("../common/options_object.gd")
 const BatchImport := preload("batch_import.gd")
+const ExternalMaterials := preload("external_materials.gd")
 
 ## Files that can use an imported file.
 const USER_EXTENSIONS: PackedStringArray = ["tscn", "scn", "tres", "res", "material"]
+
+## The plugin that owns this dialog.
+var plugin: EditorPlugin
 
 var _paths: PackedStringArray
 var _groups := {}
@@ -178,9 +182,10 @@ func _show_options() -> void:
 
 func _update_state() -> void:
 	var file_count := _file_tree.get_checked().size()
-	var change_count := _options.get_checked_values().size() if _options else 0
-	get_ok_button().disabled = file_count == 0
-	_set_note(_warning_label, _get_users_warning())
+	var change_count := _options.get_checked_count() if _options else 0
+	var problem := ExternalMaterials.get_problem(_options.get_checked_values()) if _options else ""
+	get_ok_button().disabled = file_count == 0 or problem != ""
+	_set_note(_warning_label, problem if problem else _get_users_warning())
 	if _is_switching():
 		ok_button_text = "Reimport Files (%d) as %s" % [file_count, _import_as_button.text]
 	elif change_count:
@@ -216,7 +221,7 @@ func _on_confirmed() -> void:
 	if switching:
 		failed = AssetFiles.switch_importer(files, importer, true)
 	else:
-		failed = BatchImport.apply(files, _options.get_checked_values())
+		failed = BatchImport.apply(files, importer, _options.get_checked_values(), plugin)
 	_reload(importer)
 	_popup()
 	_status_label.text = "Reimported %d files." % (files.size() - failed.size())
