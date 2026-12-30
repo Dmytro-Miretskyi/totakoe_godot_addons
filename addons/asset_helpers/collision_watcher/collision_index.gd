@@ -146,9 +146,12 @@ func _get_shapes(resource: Resource) -> Array[Shape3D]:
 		var state: SceneState = resource.get_state()
 		for node in state.get_node_count():
 			for property in state.get_node_property_count(node):
-				var shape := state.get_node_property_value(node, property) as Shape3D
+				var value: Variant = state.get_node_property_value(node, property)
+				if not value is Shape3D:
+					continue
+				var shape: Shape3D = value
 				# Shapes with a file of their own are checked with that file.
-				if shape and shape.is_built_in() and shape not in shapes \
+				if shape.is_built_in() and shape not in shapes \
 						and CollisionSource.is_tracked(shape):
 					shapes.append(shape)
 	return shapes
