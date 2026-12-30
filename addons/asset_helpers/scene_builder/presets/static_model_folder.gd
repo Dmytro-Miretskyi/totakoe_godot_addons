@@ -23,7 +23,7 @@ func add_options(options: OptionsObject) -> void:
 
 
 func affects_models(option: String) -> bool:
-	return option in ["collision_external", "collision_suffix"]
+	return super(option) or option in ["collision_external", "collision_suffix"]
 
 
 func select_models(names: PackedStringArray, options: Dictionary) -> Dictionary:
@@ -38,7 +38,7 @@ func select_models(names: PackedStringArray, options: Dictionary) -> Dictionary:
 		return {"skip": "has only collision meshes"}
 
 	var note := "1 mesh" if meshes.size() == 1 else "%d meshes" % meshes.size()
-	if not options.collision_external:
+	if options.skip_collision or not options.collision_external:
 		if collisions:
 			note += " (not used: %s)" % ", ".join(collisions)
 		return {"names": meshes, "note": note}
@@ -78,15 +78,29 @@ func _loses_collision(scene_root: Node, model_name: String, options: Dictionary)
 	return false
 
 
-func check_existing_scene(root: Node, names: PackedStringArray, options: Dictionary) -> String:
+func check_existing_scene(root: Node, model_paths: Dictionary, options: Dictionary) -> Dictionary:
+	var names := PackedStringArray()
+	for name: String in model_paths:
+		if not _is_collision(name, options):
+			names.append(name)
 	if root is MeshInstance3D:
-		var mesh_count := 0
-		for name in names:
-			if not _is_collision(name, options):
-				mesh_count += 1
-		return "" if mesh_count == 1 else "the folder has several meshes, but the root of the existing scene is a MeshInstance3D"
+		if names.size() != 1:
+			return {"skip": "the folder has several meshes, but the root of the existing scene is a MeshInstance3D"}
 	# Other types are most likely not made by this preset.
-	return "" if root.get_class() == "Node3D" else "the root of the existing scene is not a Node3D or MeshInstance3D"
+	elif root.get_class() != "Node3D":
+		return {"skip": "the root of the existing scene is not a Node3D or MeshInstance3D"}
+	for name in names:
+		var path: String = model_paths[name]
+		var mesh_instance := root as MeshInstance3D
+		if mesh_instance == null:
+			mesh_instance = _find_mesh_instance(root, name, path)
+		if mesh_instance == null:
+			continue
+		_claim_nodes(root, mesh_instance, path)
+		var result := _check_removal(root, path, options)
+		if result:
+			return result
+	return {}
 
 
 func build(root: Node, asset_name: String, models: Dictionary, options: Dictionary) -> Dictionary:
@@ -105,7 +119,7 @@ func build(root: Node, asset_name: String, models: Dictionary, options: Dictiona
 		var mesh: Mesh = models[name]
 		var mesh_instance := root as MeshInstance3D
 		if mesh_instance == null:
-			mesh_instance = _find_mesh_instance(root, name, mesh)
+			mesh_instance = _find_mesh_instance(root, name, mesh.resource_path)
 		if mesh_instance == null:
 			mesh_instance = MeshInstance3D.new()
 			mesh_instance.name = name.validate_node_name()
@@ -128,8 +142,25 @@ func _is_collision(name: String, options: Dictionary) -> bool:
 
 
 ## The node may have been renamed or moved to another parent.
-func _find_mesh_instance(root: Node, name: String, mesh: Mesh) -> MeshInstance3D:
-	for node: MeshInstance3D in root.find_children("*", "MeshInstance3D"):
-		if node.mesh and node.mesh.resource_path == mesh.resource_path:
-			return node
-	return root.get_node_or_null(name.validate_node_name()) as MeshInstance3D
+func _find_mesh_instance(root: Node, name: String, path: String) -> MeshInstance3D:
+	var marked := GeneratedNodes.find(root, MESH, GeneratedNodes.get_source_id(path))
+	if marked:
+		return marked[0] as MeshInstance3D
+	# Scenes from before nodes were marked, or the model was replaced by a file
+	# with the same name.
+	var by_name: MeshInstance3D = null
+	for node in GeneratedNodes.get_own_nodes(root):
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance == null or _belongs_to_other_model(mesh_instance, path):
+			continue
+		if mesh_instance.mesh == null:
+			if by_name == null and mesh_instance.name == name.validate_node_name():
+				by_name = mesh_instance
+		elif mesh_instance.mesh.resource_path.get_basename() == path.get_basename():
+			return mesh_instance
+	return by_name
+
+
+func _belongs_to_other_model(node: Node, path: String) -> bool:
+	var source_path := GeneratedNodes.get_source_path(GeneratedNodes.get_source(node))
+	return not source_path.is_empty() and source_path.get_basename() != path.get_basename()

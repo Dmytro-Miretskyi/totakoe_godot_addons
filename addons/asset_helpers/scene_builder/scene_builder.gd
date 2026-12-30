@@ -136,14 +136,17 @@ static func _select_models(asset: Asset, preset: ScenePreset, options: Dictionar
 
 static func _check_asset(asset: Asset, preset: ScenePreset, options: Dictionary) -> void:
 	if asset.scene_exists:
-		var existing := load(asset.scene_path) as PackedScene
+		# Not from the cache, which can be older than the file.
+		var existing := ResourceLoader.load(
+				asset.scene_path, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 		var existing_root := existing.instantiate() if existing else null
 		if existing_root == null:
 			asset.skip_reason = "the existing scene could not be loaded"
 			return
-		asset.skip_reason = preset.check_existing_scene(
-				existing_root, PackedStringArray(asset.model_paths.keys()), options)
+		var check := preset.check_existing_scene(existing_root, asset.model_paths, options)
 		existing_root.free()
+		asset.skip_reason = check.get("skip", "")
+		asset.warning = _join(asset.warning, check.get("warning", ""))
 		if asset.skip_reason:
 			return
 	for name: String in asset.model_paths:
@@ -216,7 +219,10 @@ static func _build_scene(asset: Asset, preset: ScenePreset, options: Dictionary)
 			return "Error: %s could not be imported as needed" % path.get_file()
 	var root: Node = null
 	if FileAccess.file_exists(asset.scene_path):
-		var old_scene := load(asset.scene_path) as PackedScene
+		# The cache can be older than the file, for example if another open scene
+		# uses this one. Saving that version would undo later changes.
+		var old_scene := ResourceLoader.load(
+				asset.scene_path, "", ResourceLoader.CACHE_MODE_REPLACE) as PackedScene
 		if old_scene:
 			root = old_scene.instantiate(PackedScene.GEN_EDIT_STATE_MAIN)
 		if root == null:

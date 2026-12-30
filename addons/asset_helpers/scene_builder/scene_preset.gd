@@ -53,15 +53,17 @@ func check_model(_scene_root: Node, _model_name: String, _options: Dictionary) -
 	return {}
 
 
-## Looks at the scene that already exists for the models. Returns why the preset
-## cannot update it, or an empty string.
-func check_existing_scene(_root: Node, _names: PackedStringArray, _options: Dictionary) -> String:
-	return ""
+## Looks at the scene that already exists for the models. model_paths is model
+## name -> path. root is a copy that is thrown away afterwards.
+## Returns the same as check_model().
+func check_existing_scene(_root: Node, _model_paths: Dictionary, _options: Dictionary) -> Dictionary:
+	return {}
 
 
 ## Builds the scene. root is the root node of the existing scene, or null if the
 ## scene is new. Change only what the preset is responsible for, so that manual
-## changes survive. Added nodes need their owner set to the root.
+## changes survive. Added nodes need their owner set to the root, and a mark from
+## common/generated_nodes.gd to find them again.
 ## models is model name -> imported resource.
 ##
 ## Returns {"root": Node, "changed": bool} or {"error": text}.

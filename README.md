@@ -102,6 +102,9 @@ MeshInstance3D            uses crate.glb
 
 - **Collision Shape**: **ConcavePolygonShape3D** (default) follows the mesh
   exactly, **ConvexPolygonShape3D** wraps around it.
+- **Skip Collision**: off by default. On makes the scene without StaticBody3D and
+  CollisionShape3D, and deletes the ones this tool made before. See
+  [Manual changes](#manual-changes).
 - **Import type**: the model is switched to **Single Mesh** import, so that the
   scene uses the file directly. The model can then no longer be placed as a scene
   itself. To go back, set **Import As** to **Scene** in the Import dock.
@@ -112,8 +115,7 @@ MeshInstance3D            uses crate.glb
 - **Skipped**: models with a skeleton or animations.
 - **After changing a model**: the mesh in the scene updates by itself, the
   collision shape is updated by the [Collision Watcher](#collision-watcher).
-- **Existing scenes**: added nodes, other properties and hand-made simple shapes,
-  such as a box, are kept.
+- **Existing scenes**: see [Manual changes](#manual-changes).
 
 #### Static Collision from Folder
 
@@ -144,7 +146,8 @@ With only one mesh, the MeshInstance3D is the root and there is no Node3D.
 
 - **Which folders**: the search stops at the first folder that contains models, so
   folders inside of it are ignored. Models directly in `res://` are ignored too.
-- **Collision Shape**: as above.
+- **Collision Shape** and **Skip Collision**: as above. Collision models are not
+  used while collision is skipped.
 - **Collision External**: on (default) makes the shape of a mesh from the model
   with the same name and the suffix, if there is one. Off makes all shapes from
   the meshes themselves.
@@ -154,11 +157,29 @@ With only one mesh, the MeshInstance3D is the root and there is no Node3D.
 - **Skipped**: the whole folder, if one of its used models has a skeleton or
   animations. Also if a collision model only has objects named `-colonly` or
   similar, since Godot removes their meshes: name them without that suffix.
-- **Existing scenes**: nodes are found by their mesh, so they can be renamed and
-  moved. Nodes of models that are no longer used stay, delete them by hand. If a
+- **Existing scenes**: see [Manual changes](#manual-changes). Nodes of models that are no longer used stay, delete them by hand. If a
   folder with one mesh gets more, delete its scene first, since the root has to
   change from MeshInstance3D to Node3D.
 - The import type and what is lost with it are the same as above.
+
+#### Manual changes
+
+Nodes made by a preset are marked with metadata (`asset_helpers_node`): which node
+of the preset it is, and the UID of its model. Only marked nodes are updated or
+deleted, so you can rename and move them, and rename or move the model.
+
+- **Kept**: your own nodes (also your own StaticBody3D), scripts, groups, signals
+  and other properties. A shape you set by hand, such as a box, is kept while
+  collision is on.
+- **Skip Collision** also deletes a shape set by hand, if it is in a marked
+  CollisionShape3D. The dialog warns about it first. Settings of the deleted nodes,
+  such as collision layers, are lost.
+- A marked collision node with a script, group, saved signal connection or child
+  nodes of yours is not deleted, it only loses its shape.
+- Duplicated nodes keep the mark, so their collision is updated and deleted too.
+- **Scenes from before the marks**: nodes are found by their type and mesh once,
+  and marked. In these, the StaticBody3D under the mesh is taken as made by this
+  tool, even if you added it yourself.
 
 ### Collision Watcher
 
@@ -186,7 +207,8 @@ after it was moved in the project.
 Put a script in `addons/asset_helpers/scene_builder/presets/` that extends
 `../scene_preset.gd`. It appears in the dialog automatically. See
 `static_model.gd` for an example. Make collision shapes with `create_shape()` from
-`common/collision_source.gd`, so that the Collision Watcher can update them.
+`common/collision_source.gd`, so that the Collision Watcher can update them. Mark
+added nodes with `mark()` from `common/generated_nodes.gd` to find them again.
 
 ## License
 
