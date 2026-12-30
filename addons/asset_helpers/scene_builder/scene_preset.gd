@@ -22,28 +22,48 @@ func get_importer() -> String:
 	return "scene"
 
 
+## Returns false if there is one scene per model, which must be in a folder of the
+## same name. Returns true if there is one scene per folder that contains models.
+func uses_folders() -> bool:
+	return false
+
+
 ## Adds the settings that the dialog shows for this preset.
 func add_options(_options: OptionsObject) -> void:
 	pass
 
 
+## Returns true if the option changes which models are used, or for what. The list
+## of scenes is then made again when the user changes it.
+func affects_models(_option: String) -> bool:
+	return false
+
+
+## Chooses which models of a folder are used. names are file names without their
+## extension. Returns {"names": PackedStringArray} and optionally "skip" and
+## "warning", as in check_model(), and "note" with a text for the list of scenes.
+func select_models(names: PackedStringArray, _options: Dictionary) -> Dictionary:
+	return {"names": names}
+
+
 ## Looks at a model that is about to be switched from the "scene" importer.
 ## Returns {"skip": reason} if the preset does not suit it, {"warning": text} if
 ## something would be lost, or an empty dictionary.
-func check_model(_scene_root: Node) -> Dictionary:
+func check_model(_scene_root: Node, _model_name: String, _options: Dictionary) -> Dictionary:
 	return {}
 
 
-## Looks at the scene that already exists for a model. Returns why the preset
+## Looks at the scene that already exists for the models. Returns why the preset
 ## cannot update it, or an empty string.
-func check_existing_scene(_root: Node) -> String:
+func check_existing_scene(_root: Node, _names: PackedStringArray, _options: Dictionary) -> String:
 	return ""
 
 
 ## Builds the scene. root is the root node of the existing scene, or null if the
 ## scene is new. Change only what the preset is responsible for, so that manual
 ## changes survive. Added nodes need their owner set to the root.
+## models is model name -> imported resource.
 ##
 ## Returns {"root": Node, "changed": bool} or {"error": text}.
-func build(_root: Node, _asset_name: String, _model: Resource, _options: Dictionary) -> Dictionary:
+func build(_root: Node, _asset_name: String, _models: Dictionary, _options: Dictionary) -> Dictionary:
 	return {"error": "The preset does not implement build()."}

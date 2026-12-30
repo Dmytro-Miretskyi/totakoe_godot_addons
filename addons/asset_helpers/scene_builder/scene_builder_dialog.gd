@@ -16,6 +16,7 @@ var _description_label: Label
 var _inspector: EditorInspector
 var _file_tree: FileTree
 var _status_label: Label
+var _refresh_timer: Timer
 
 
 func _init() -> void:
@@ -43,7 +44,7 @@ func _init() -> void:
 	_description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(_description_label)
 	_inspector = EditorInspector.new()
-	_inspector.custom_minimum_size = Vector2(0, 80)
+	_inspector.custom_minimum_size = Vector2(0, 120)
 	root.add_child(_inspector)
 
 	_file_tree = FileTree.new()
@@ -61,6 +62,13 @@ func _init() -> void:
 	_status_label.custom_minimum_size = Vector2(600, 0)
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(_status_label)
+
+	# Waits until the user has stopped typing.
+	_refresh_timer = Timer.new()
+	_refresh_timer.one_shot = true
+	_refresh_timer.wait_time = 0.4
+	_refresh_timer.timeout.connect(_show_assets)
+	add_child(_refresh_timer)
 
 	confirmed.connect(_on_confirmed)
 
@@ -89,23 +97,38 @@ func _get_preset() -> ScenePreset:
 
 
 func _show_preset() -> void:
-	_file_tree.clear_files()
-	_status_label.text = ""
 	_options = OptionsObject.new()
 	if _presets:
 		var preset := _get_preset()
 		_description_label.text = preset.get_description()
 		preset.add_options(_options)
-		var assets := SceneBuilder.find_assets(_paths, preset)
-		for asset in assets:
-			_add_asset(asset, preset)
-		if assets.is_empty():
-			_status_label.text = "No models found. A model must be in a folder of the same name: name/name.glb or name/name.fbx."
+	_options.value_changed.connect(_on_option_changed)
 	_inspector.edit(_options)
+	_show_assets()
+
+
+func _show_assets() -> void:
+	_refresh_timer.stop()
+	_file_tree.clear_files()
+	_status_label.text = ""
+	if _presets:
+		var preset := _get_preset()
+		var assets := SceneBuilder.find_assets(_paths, preset, _options.get_values())
+		for asset in assets:
+			_add_asset(asset)
+		if assets.is_empty():
+			_status_label.text = "No folders with models (.glb, .gltf or .fbx) found." if preset.uses_folders() \
+					else "No models found. A model must be in a folder of the same name: name/name.glb or name/name.fbx."
 	_update_state()
 
 
-func _add_asset(asset: SceneBuilder.Asset, preset: ScenePreset) -> void:
+func _on_option_changed(option: String) -> void:
+	if _get_preset().affects_models(option):
+		_refresh_timer.start()
+		_update_state()
+
+
+func _add_asset(asset: SceneBuilder.Asset) -> void:
 	# Rows with a warning are off until the user has read it.
 	var item := _file_tree.add_file(
 			asset.scene_path, asset, asset.warning.is_empty(), asset.skip_reason.is_empty())
@@ -113,7 +136,9 @@ func _add_asset(asset: SceneBuilder.Asset, preset: ScenePreset) -> void:
 	if asset.skip_reason:
 		status = "Skipped: " + asset.skip_reason
 	else:
-		if asset.importer != preset.get_importer():
+		if asset.note:
+			status += " from " + asset.note
+		if asset.switches_importer:
 			status += ", changes model import"
 		if asset.warning:
 			status += ". Warning: " + asset.warning
@@ -128,7 +153,8 @@ func _set_status(item: TreeItem, status: String) -> void:
 
 func _update_state() -> void:
 	var count := _file_tree.get_checked().size()
-	get_ok_button().disabled = count == 0
+	# The list does not match the options until it is refreshed.
+	get_ok_button().disabled = count == 0 or not _refresh_timer.is_stopped()
 	ok_button_text = "Create or Update Scenes (%d)" % count
 
 

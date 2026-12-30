@@ -24,7 +24,7 @@ func add_options(options: OptionsObject) -> void:
 			"ConcavePolygonShape3D,ConvexPolygonShape3D")
 
 
-func check_model(scene_root: Node) -> Dictionary:
+func check_model(scene_root: Node, model_name: String, options: Dictionary) -> Dictionary:
 	if scene_root.find_children("*", "Skeleton3D", true, false):
 		return {"skip": "has a skeleton, not a static model"}
 	if scene_root.find_children("*", "AnimationPlayer", true, false):
@@ -34,7 +34,7 @@ func check_model(scene_root: Node) -> Dictionary:
 		return {"skip": "has no meshes"}
 
 	var warnings := PackedStringArray()
-	if scene_root.find_children("*", "CollisionShape3D", true, false):
+	if _loses_collision(scene_root, model_name, options):
 		warnings.append("its own collision (-col, -colonly...) is not used")
 	# With several meshes the importer keeps their transforms.
 	if meshes.size() == 1:
@@ -48,27 +48,41 @@ func check_model(scene_root: Node) -> Dictionary:
 	return {"warning": "; ".join(warnings)} if warnings else {}
 
 
-func check_existing_scene(root: Node) -> String:
+## Collision that the model has as a scene is not part of a Single Mesh import.
+func _loses_collision(scene_root: Node, _model_name: String, _options: Dictionary) -> bool:
+	return not scene_root.find_children("*", "CollisionShape3D", true, false).is_empty()
+
+
+func check_existing_scene(root: Node, _names: PackedStringArray, _options: Dictionary) -> String:
 	return "" if root is MeshInstance3D else "the root of the existing scene is not a MeshInstance3D"
 
 
-func build(root: Node, asset_name: String, model: Resource, options: Dictionary) -> Dictionary:
+func build(root: Node, asset_name: String, models: Dictionary, options: Dictionary) -> Dictionary:
 	var changed := false
 	if root == null:
 		root = MeshInstance3D.new()
 		root.name = asset_name.validate_node_name()
 		changed = true
-	var mesh_instance := root as MeshInstance3D
-	var mesh := model as Mesh
+	var mesh := models[asset_name] as Mesh
+	var result := _update_mesh(root as MeshInstance3D, root, mesh, mesh, options)
+	if result.has("error"):
+		return result
+	return {"root": root, "changed": changed or result.changed}
+
+
+## Sets the mesh and its collision. Returns {"changed": bool} or {"error": text}.
+func _update_mesh(mesh_instance: MeshInstance3D, root: Node, mesh: Mesh, collision_mesh: Mesh,
+		options: Dictionary) -> Dictionary:
+	var changed := false
 	if mesh_instance.mesh != mesh:
 		mesh_instance.mesh = mesh
 		changed = true
 
-	var body := _find_child(root, "StaticBody3D") as StaticBody3D
+	var body := _find_child(mesh_instance, "StaticBody3D") as StaticBody3D
 	if body == null:
 		body = StaticBody3D.new()
 		body.name = "StaticBody3D"
-		root.add_child(body)
+		mesh_instance.add_child(body)
 		body.owner = root
 		changed = true
 	var collision := _find_child(body, "CollisionShape3D") as CollisionShape3D
@@ -83,7 +97,7 @@ func build(root: Node, asset_name: String, model: Resource, options: Dictionary)
 	var old := collision.shape
 	if old == null or old is ConcavePolygonShape3D or old is ConvexPolygonShape3D:
 		var shape := CollisionSource.create_shape(
-				mesh, options.collision_shape == Collision.CONVEX_POLYGON)
+				collision_mesh, options.collision_shape == Collision.CONVEX_POLYGON)
 		if shape == null:
 			return {"error": "could not create a collision shape from the mesh"}
 		# Shapes from before the Collision Watcher do not have a source yet.
@@ -91,7 +105,7 @@ func build(root: Node, asset_name: String, model: Resource, options: Dictionary)
 				or not CollisionSource.has_same_source(old, shape):
 			collision.shape = shape
 			changed = true
-	return {"root": root, "changed": changed}
+	return {"changed": changed}
 
 
 func _find_child(parent: Node, type: String) -> Node:

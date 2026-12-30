@@ -76,8 +76,9 @@ File** are only available in the Import dock.
 ### Create Scenes from Preset
 
 Creates a scene for each model in the folder, or updates the scene if it exists.
-A model must be in a folder with its own name (`.glb`, `.gltf` or `.fbx`), and
-the scene is saved next to that folder:
+Models are `.glb`, `.gltf` or `.fbx` files. A model must be in a folder with its
+own name, except for [Static Collision from Folder](#static-collision-from-folder),
+and the scene is saved next to that folder:
 
 ```
 props/
@@ -91,7 +92,7 @@ unticked; hover over them to read the full text. **Select All**, **Select None**
 and **Invert Selection** change all rows except skipped ones, so **Select All**
 also ticks rows with a warning.
 
-#### Static Model
+#### Static Collision from Single Mesh
 
 ```
 MeshInstance3D            uses crate.glb
@@ -113,6 +114,51 @@ MeshInstance3D            uses crate.glb
   collision shape is updated by the [Collision Watcher](#collision-watcher).
 - **Existing scenes**: added nodes, other properties and hand-made simple shapes,
   such as a box, are kept.
+
+#### Static Collision from Folder
+
+Makes one scene from all models in a folder, whatever they are called. The scene
+gets the name of the folder:
+
+```
+props/
+    thing.tscn            <- created or updated
+    thing/
+        thing_part1.glb
+        thing_part2.glb
+        thing_part2_col.glb
+        other/            <- ignored
+```
+
+```
+Node3D                        thing
+    MeshInstance3D            uses thing_part1.glb
+        StaticBody3D
+            CollisionShape3D  shape made from thing_part1.glb
+    MeshInstance3D            uses thing_part2.glb
+        StaticBody3D
+            CollisionShape3D  shape made from thing_part2_col.glb
+```
+
+With only one mesh, the MeshInstance3D is the root and there is no Node3D.
+
+- **Which folders**: the search stops at the first folder that contains models, so
+  folders inside of it are ignored. Models directly in `res://` are ignored too.
+- **Collision Shape**: as above.
+- **Collision External**: on (default) makes the shape of a mesh from the model
+  with the same name and the suffix, if there is one. Off makes all shapes from
+  the meshes themselves.
+- **Collision Suffix**: `_col` by default. Models with this suffix are never shown
+  as a mesh, also when **Collision External** is off. To use all models as meshes,
+  leave it empty.
+- **Skipped**: the whole folder, if one of its used models has a skeleton or
+  animations. Also if a collision model only has objects named `-colonly` or
+  similar, since Godot removes their meshes: name them without that suffix.
+- **Existing scenes**: nodes are found by their mesh, so they can be renamed and
+  moved. Nodes of models that are no longer used stay, delete them by hand. If a
+  folder with one mesh gets more, delete its scene first, since the root has to
+  change from MeshInstance3D to Node3D.
+- The import type and what is lost with it are the same as above.
 
 ### Collision Watcher
 

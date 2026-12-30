@@ -2,6 +2,8 @@
 extends RefCounted
 ## Holds a list of options so that property editors can edit them.
 
+signal value_changed(name: String)
+
 ## Dictionaries in the format of Object.get_property_list().
 var _properties: Array[Dictionary] = []
 var _values := {}
@@ -67,6 +69,7 @@ func _set(property: StringName, value: Variant) -> bool:
 	if not _values.has(name):
 		return false
 	_values[name] = value
+	value_changed.emit(name)
 	return true
 
 
