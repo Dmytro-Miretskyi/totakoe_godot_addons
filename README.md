@@ -35,7 +35,8 @@ mixed types.
 
 1. Choose the **Asset Type**. Types are the importers Godot uses, such as 3D
    Scene or Texture2D.
-2. Untick the files you want to leave out.
+2. Untick the files you want to leave out. **Select All**, **Select None** and
+   **Invert Selection** change the whole list.
 3. To import the files as something else, such as **Single Mesh** or **Mesh
    Library**, choose it in **Import As** and reimport. See below.
 4. Change settings. Only ticked settings are applied; changing one ticks it. The
@@ -86,16 +87,20 @@ props/
 ```
 
 The list shows what will happen to each scene. Rows with a warning start
-unticked; hover over them to read the full text.
+unticked; hover over them to read the full text. **Select All**, **Select None**
+and **Invert Selection** change all rows except skipped ones, so **Select All**
+also ticks rows with a warning.
 
 #### Static Model
 
 ```
 MeshInstance3D            uses crate.glb
     StaticBody3D
-        CollisionShape3D  trimesh or convex shape made from crate.glb
+        CollisionShape3D  shape made from crate.glb
 ```
 
+- **Collision Shape**: **ConcavePolygonShape3D** (default) follows the mesh
+  exactly, **ConvexPolygonShape3D** wraps around it.
 - **Import type**: the model is switched to **Single Mesh** import, so that the
   scene uses the file directly. The model can then no longer be placed as a scene
   itself. To go back, set **Import As** to **Scene** in the Import dock.

@@ -30,6 +30,31 @@ func add_file(path: String, data: Variant, checked := true, enabled := true) -> 
 	return item
 
 
+## Buttons that change the checkboxes of all files, to be placed next to the list.
+func create_selection_buttons() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	_add_button(row, "Select All", func(_checked: bool) -> bool: return true)
+	_add_button(row, "Select None", func(_checked: bool) -> bool: return false)
+	_add_button(row, "Invert Selection", func(checked: bool) -> bool: return not checked)
+	return row
+
+
+func _add_button(row: HBoxContainer, text: String, get_new_state: Callable) -> void:
+	var button := Button.new()
+	button.text = text
+	button.pressed.connect(_change_checked.bind(get_new_state))
+	row.add_child(button)
+
+
+## Rows that the user cannot tick are left alone.
+func _change_checked(get_new_state: Callable) -> void:
+	for item in get_root().get_children():
+		if item.is_editable(0):
+			item.set_checked(0, get_new_state.call(item.is_checked(0)))
+	# Only edits by the user emit item_edited.
+	checked_changed.emit()
+
+
 func get_checked() -> Array:
 	var result := []
 	for item in get_root().get_children():

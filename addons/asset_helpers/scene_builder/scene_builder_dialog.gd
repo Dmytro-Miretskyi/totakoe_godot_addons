@@ -54,6 +54,7 @@ func _init() -> void:
 	_file_tree.set_column_expand_ratio(1, 2)
 	_file_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_file_tree.checked_changed.connect(_update_state)
+	root.add_child(_file_tree.create_selection_buttons())
 	root.add_child(_file_tree)
 
 	_status_label = Label.new()

@@ -2,7 +2,7 @@
 extends "../scene_preset.gd"
 ## MeshInstance3D > StaticBody3D > CollisionShape3D
 
-enum Collision { TRIMESH, CONVEX }
+enum Collision { CONCAVE_POLYGON, CONVEX_POLYGON }
 
 
 func get_title() -> String:
@@ -18,7 +18,8 @@ func get_importer() -> String:
 
 
 func add_options(options: OptionsObject) -> void:
-	options.add_option("collision_shape", Collision.TRIMESH, TYPE_INT, PROPERTY_HINT_ENUM, "Trimesh,Convex")
+	options.add_option("collision_shape", Collision.CONCAVE_POLYGON, TYPE_INT, PROPERTY_HINT_ENUM,
+			"ConcavePolygonShape3D,ConvexPolygonShape3D")
 
 
 func check_model(scene_root: Node) -> Dictionary:
@@ -80,7 +81,7 @@ func build(root: Node, asset_name: String, model: Resource, options: Dictionary)
 	var old := collision.shape
 	if old == null or old is ConcavePolygonShape3D or old is ConvexPolygonShape3D:
 		var shape: Shape3D
-		if options.collision_shape == Collision.CONVEX:
+		if options.collision_shape == Collision.CONVEX_POLYGON:
 			shape = mesh.create_convex_shape()
 		else:
 			shape = mesh.create_trimesh_shape()

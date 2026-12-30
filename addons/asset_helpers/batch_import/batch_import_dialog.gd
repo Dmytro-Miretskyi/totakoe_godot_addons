@@ -48,11 +48,15 @@ func _init() -> void:
 	var split := HSplitContainer.new()
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(split)
+	var files := VBoxContainer.new()
+	files.custom_minimum_size = Vector2(320, 0)
+	files.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.add_child(files)
 	_file_tree = FileTree.new()
-	_file_tree.custom_minimum_size = Vector2(320, 0)
-	_file_tree.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_file_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_file_tree.checked_changed.connect(_update_state)
-	split.add_child(_file_tree)
+	files.add_child(_file_tree.create_selection_buttons())
+	files.add_child(_file_tree)
 	_option_rows = OptionRows.new()
 	_option_rows.custom_minimum_size = Vector2(480, 0)
 	_option_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
