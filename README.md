@@ -110,15 +110,37 @@ MeshInstance3D            uses crate.glb
   both.
 - **Skipped**: models with a skeleton or animations.
 - **After changing a model**: the mesh in the scene updates by itself, the
-  collision shape does not. Run the tool again to update it.
+  collision shape is updated by the [Collision Watcher](#collision-watcher).
 - **Existing scenes**: added nodes, other properties and hand-made simple shapes,
   such as a box, are kept.
+
+### Collision Watcher
+
+Collision shapes made by **Create Scenes from Preset** remember their mesh. When
+the mesh changes, a dialog lists the outdated shapes and offers to update them.
+The check runs when the project is opened and after files are imported.
+
+- **Skip**: you are asked again when you open the project the next time, or when
+  the mesh changes again. Unticked files count as skipped.
+- **Project > Tools > Check for Outdated Collisions** checks at any time. It also
+  lists shapes whose mesh is missing or no longer imported as a mesh.
+- Only changed triangles count, not materials or UVs. Changed import settings
+  count too, if they change the triangles.
+- The shape keeps its type and other properties, such as **Backface Collision**.
+- **Scenes from before this tool**: run **Create Scenes from Preset** on them once,
+  so that their shapes remember the mesh.
+- **Not watched**: shapes made with Godot's own **Mesh** menu, and shapes inside
+  binary scenes (`.scn`).
+
+The mesh is stored as metadata of the shape, with its UID, so it is still found
+after it was moved in the project.
 
 ### Add a preset
 
 Put a script in `addons/asset_helpers/scene_builder/presets/` that extends
 `../scene_preset.gd`. It appears in the dialog automatically. See
-`static_model.gd` for an example.
+`static_model.gd` for an example. Make collision shapes with `create_shape()` from
+`common/collision_source.gd`, so that the Collision Watcher can update them.
 
 ## License
 

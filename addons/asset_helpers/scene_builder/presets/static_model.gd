@@ -2,11 +2,13 @@
 extends "../scene_preset.gd"
 ## MeshInstance3D > StaticBody3D > CollisionShape3D
 
+const CollisionSource := preload("../../common/collision_source.gd")
+
 enum Collision { CONCAVE_POLYGON, CONVEX_POLYGON }
 
 
 func get_title() -> String:
-	return "Static Model"
+	return "Static Collision from Single Mesh"
 
 
 func get_description() -> String:
@@ -80,14 +82,13 @@ func build(root: Node, asset_name: String, model: Resource, options: Dictionary)
 	# A box or another simple shape was set by hand: keep it.
 	var old := collision.shape
 	if old == null or old is ConcavePolygonShape3D or old is ConvexPolygonShape3D:
-		var shape: Shape3D
-		if options.collision_shape == Collision.CONVEX_POLYGON:
-			shape = mesh.create_convex_shape()
-		else:
-			shape = mesh.create_trimesh_shape()
+		var shape := CollisionSource.create_shape(
+				mesh, options.collision_shape == Collision.CONVEX_POLYGON)
 		if shape == null:
 			return {"error": "could not create a collision shape from the mesh"}
-		if not _is_same_shape(old, shape):
+		# Shapes from before the Collision Watcher do not have a source yet.
+		if not CollisionSource.is_same_shape(old, shape) \
+				or not CollisionSource.has_same_source(old, shape):
 			collision.shape = shape
 			changed = true
 	return {"root": root, "changed": changed}
@@ -98,21 +99,3 @@ func _find_child(parent: Node, type: String) -> Node:
 		if child.is_class(type):
 			return child
 	return null
-
-
-func _is_same_shape(a: Shape3D, b: Shape3D) -> bool:
-	if a is ConcavePolygonShape3D and b is ConcavePolygonShape3D:
-		return _is_same_points(a.get_faces(), b.get_faces())
-	if a is ConvexPolygonShape3D and b is ConvexPolygonShape3D:
-		return _is_same_points(a.points, b.points)
-	return false
-
-
-## Text scenes round numbers, so an exact comparison would always differ.
-func _is_same_points(a: PackedVector3Array, b: PackedVector3Array) -> bool:
-	if a.size() != b.size():
-		return false
-	for i in a.size():
-		if not a[i].is_equal_approx(b[i]):
-			return false
-	return true
