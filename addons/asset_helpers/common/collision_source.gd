@@ -31,7 +31,7 @@ static func update_shape(shape: Shape3D, mesh: Mesh, source_path: String) -> boo
 
 static func is_tracked(shape: Shape3D) -> bool:
 	return (shape is ConcavePolygonShape3D or shape is ConvexPolygonShape3D) \
-			and shape.get_meta(META, null) is Dictionary
+			and shape.has_meta(META) and shape.get_meta(META) is Dictionary
 
 
 static func has_same_source(a: Shape3D, b: Shape3D) -> bool:
